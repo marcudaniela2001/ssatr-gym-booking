@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8" />
+    <title>Sesiune aparat</title>
+
+    <style>
+        body {
+          margin: 0;
+          font-family: Arial, sans-serif;
+          background: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+          color: white;
+          min-height: 100vh;
+          display:flex;
+          justify-content:center;
+          align-items:center;
+          padding: 20px 0;
+        }
+        .container {
+          width: 100%;
+          max-width: 1200px;
+          display: flex;
+          gap: 20px;
+          flex-wrap: wrap;
+          justify-content: center;
+        }
+        .card {
+          width: 520px;
+          max-width: 92vw;
+          background: rgba(255,255,255,0.08);
+          border-radius: 18px;
+          padding: 28px;
+          backdrop-filter: blur(10px);
+          text-align: center;
+        }
+        .reservation-card {
+          width: 520px;
+          max-width: 92vw;
+          background: rgba(255,255,255,0.08);
+          border-radius: 18px;
+          padding: 28px;
+          backdrop-filter: blur(10px);
+        }
+        h1 { margin: 0 0 12px 0; letter-spacing: 2px; }
+        h2 { margin: 0 0 16px 0; letter-spacing: 1px; font-size: 24px; text-align: center; }
+        .sub { opacity: 0.85; margin-bottom: 18px; }
+
+        input, select {
+          width: 100%;
+          padding: 12px;
+          border-radius: 10px;
+          border: none;
+          font-size: 16px;
+          margin: 10px 0;
+          box-sizing: border-box;
+        }
+        button {
+          width: 100%;
+          padding: 14px;
+          border: none;
+          border-radius: 10px;
+          font-size: 18px;
+          cursor: pointer;
+          color: white;
+          background: linear-gradient(90deg,#3a7bd5,#00d2ff);
+          margin: 10px 0;
+        }
+        button:hover {
+          opacity: 0.9;
+        }
+
+        .timer {
+          font-size: 64px;
+          font-weight: 700;
+          margin: 18px 0 10px;
+        }
+        .row {
+          display:flex;
+          justify-content: space-between;
+          margin-top: 10px;
+          opacity: 0.9;
+        }
+        .status { margin-top: 8px; font-weight: 700; letter-spacing: 1px; }
+        .info {
+          margin-top: 14px;
+          background: rgba(0,0,0,0.25);
+          padding: 10px;
+          border-radius: 10px;
+          text-align: left;
+          font-size: 14px;
+          min-height: 18px;
+        }
+        .ok { color:#00ff95; }
+        .bad { color:#ff6b6b; }
+        .warn { color:#ffd36b; }
+
+        .reservations-list {
+          margin-top: 20px;
+          max-height: 400px;
+          overflow-y: auto;
+        }
+        .reservation-item {
+          background: rgba(0,0,0,0.3);
+          padding: 12px;
+          border-radius: 8px;
+          margin-bottom: 10px;
+          border-left: 4px solid #3a7bd5;
+        }
+        .reservation-time {
+          font-weight: 700;
+          color: #00d2ff;
+          margin-bottom: 4px;
+        }
+        .reservation-name {
+          opacity: 0.9;
+          font-size: 14px;
+        }
+        .no-reservations {
+          text-align: center;
+          opacity: 0.6;
+          padding: 20px;
+        }
+        .form-group {
+          margin-bottom: 12px;
+          text-align: left;
+        }
+        .form-group label {
+          display: block;
+          margin-bottom: 4px;
+          font-size: 14px;
+          opacity: 0.9;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+    <!-- Card pentru sesiune instant -->
+    <div class="card">
+        <h1 id="title">APARAT</h1>
+        <div class="sub">Scanează QR → pornești sesiunea</div>
+
+        <input id="name" type="text" placeholder="Numele tău (ex: Raluca)" />
+
+        <button id="startBtn" onclick="startSession()">Start sesiune</button>
+        
+        <button onclick="stopSession()" style="background: linear-gradient(90deg,#ff6b6b,#ff8787); margin-top: 5px;">Stop sesiune</button>
+
+        <div class="timer" id="timer">--:--</div>
+
+        <div class="row">
+            <div>Rezervări azi: <b id="queue">0</b></div>
+            <div>Utilizări: <b id="usage">0</b></div>
+        </div>
+
+        <div class="status">Status: <span id="status">Se încarcă...</span></div>
+        <div class="info" id="info">Info: —</div>
+
+        <div style="margin-top: 20px; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px; font-size: 13px; text-align: left;">
+            <div style="font-weight: 700; margin-bottom: 8px;">📊 Statistici utilizare:</div>
+            <div id="analytics" style="opacity: 0.85; line-height: 1.6;">
+                Se încarcă statistici...
+            </div>
+        </div>
+
+        <div style="margin-top: 20px; padding: 12px; background: rgba(255,255,255,0.05); border-radius: 8px; font-size: 13px; text-align: left;">
+            <div style="font-weight: 700; margin-bottom: 8px;">ℹ️ Cum funcționează:</div>
+            <div style="opacity: 0.85; line-height: 1.6;">
+                • Dacă ai rezervare activă, pornește sesiunea cu numele tău<br>
+                • Fără rezervare: pornești sesiune walk-in (max 60 min)<br>
+                • Poți opri sesiunea mai devreme cu butonul "Stop sesiune"<br>
+                • După oprire: 5 min pauză automată pentru mentenanță
+            </div>
+        </div>
+    </div>
+
+    <!-- Card pentru rezervări -->
+    <div class="reservation-card">
+        <h2>📅 Rezervări</h2>
+
+        <div class="form-group">
+            <label>Numele tău:</label>
+            <input id="reserveName" type="text" placeholder="ex: Raluca" />
+        </div>
+
+        <div class="form-group">
+            <label>Ora început:</label>
+            <input id="reserveStart" type="datetime-local" />
+        </div>
+
+        <div class="form-group">
+            <label>Ora sfârșit:</label>
+            <input id="reserveEnd" type="datetime-local" />
+        </div>
+
+        <button onclick="makeReservation()">Rezervă interval</button>
+
+        <div class="info" id="reserveInfo">Info: —</div>
+
+        <h2 style="margin-top: 24px;">Intervale rezervate azi</h2>
+        <div class="reservations-list" id="reservationsList">
+            <div class="no-reservations">Se încarcă...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ===== CONFIGURARE INIȚIALĂ =====
+    
+    /**
+     * Funcție pentru extragerea numelui aparatului din URL
+     * 
+     * Am creat această funcție pentru a identifica aparatul din URL-ul paginii.
+     * Exemplu: /qr/treadmill → returnează "treadmill"
+     * 
+     * Logica:
+     * 1. Iau pathname-ul din URL (ex: "/qr/treadmill")
+     * 2. Elimin slash-urile de la final
+     * 3. Iau ultima parte din path (numele aparatului)
+     * 4. Dacă nu există sau e doar "qr", returnez "treadmill" ca fallback
+     */
+    function getEquipmentFromUrl() {
+      const p = window.location.pathname.replace(/\/+$/,''); // fără slash la final
+      const parts = p.split('/');
+      const last = parts[parts.length - 1];
+      // dacă e doar "/qr" fără nume -> fallback
+      if (!last || last.toLowerCase() === "qr") return "treadmill";
+      return last;
+    }
+
+    // Am salvat numele aparatului într-o constantă globală
+    const EQUIPMENT = getEquipmentFromUrl();
+
+    // Am luat referințe către toate elementele HTML pe care le voi actualiza
+    const titleEl = document.getElementById("title");
+    const timerEl = document.getElementById("timer");
+    const queueEl = document.getElementById("queue");
+    const usageEl = document.getElementById("usage");
+    const statusEl = document.getElementById("status");
+    const infoEl = document.getElementById("info");
+    const reserveInfoEl = document.getElementById("reserveInfo");
+    const reservationsListEl = document.getElementById("reservationsList");
+    const analyticsEl = document.getElementById("analytics");
+
+    // Am setat titlul paginii cu numele aparatului (în majuscule)
+    titleEl.textContent = (EQUIPMENT || "APARAT").toUpperCase();
+
+    // ===== CONFIGURARE DATETIME PICKER =====
+    
+    /**
+     * Am setat timpul minim pentru rezervări la momentul curent
+     * Aceasta previne rezervările în trecut
+     */
+    const now = new Date();
+    const localISO = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    document.getElementById("reserveStart").min = localISO;
+    document.getElementById("reserveEnd").min = localISO;
+
+    // ===== FUNCȚII HELPER PENTRU FORMATARE =====
+    
+    /**
+     * Adaugă zero în față la numere < 10 (ex: 5 → "05")
+     */
+    function pad(n){ return (n<10 ? "0" : "") + n; }
+    
+    /**
+     * Formatează secunde în format MM:SS
+     * Exemplu: 125 secunde → "02:05"
+     */
+    function formatSec(total){
+      total = Math.max(0, Number(total || 0));
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return pad(m) + ":" + pad(s);
+    }
+
+    // ===== TIMER LOCAL =====
+    
+    /**
+     * Am creat un sistem de timer local pentru a avea o actualizare fluidă
+     * 
+     * Logica:
+     * - currentRemainingSec: timpul rămas primit de la server
+     * - lastUpdateTime: când am primit ultima actualizare de la server
+     * - Calculez timpul rămas scăzând timpul trecut de la ultima actualizare
+     * 
+     * Avantaj: Timer-ul se actualizează la fiecare 100ms (fluid), 
+     * dar sincronizez cu serverul la fiecare secundă
+     */
+    let currentRemainingSec = 0;
+    let lastUpdateTime = Date.now();
+
+    // Am creat un interval care actualizează timer-ul la fiecare 100ms
+    setInterval(() => {
+      const elapsed = (Date.now() - lastUpdateTime) / 1000;
+      const remaining = Math.max(0, currentRemainingSec - Math.floor(elapsed));
+      timerEl.textContent = formatSec(remaining);
+    }, 100);
+
+    async function refreshStatus(){
+      try{
+        const url = `/api/session/status?equipment=${encodeURIComponent(EQUIPMENT)}`;
+        const res = await fetch(url);
+
+        if (!res.ok) {
+          statusEl.textContent = "Eroare status (" + res.status + ")";
+          statusEl.className = "bad";
+          infoEl.innerHTML = "Info: <span class='bad'>Endpoint status nu răspunde: " + url + "</span>";
+          return;
+        }
+
+        const data = await res.json();
+
+        queueEl.textContent = data.totalBookingsToday ?? 0;
+        usageEl.textContent = data.usageCount ?? 0;
+
+        const st = data.status ?? "—";
+        statusEl.textContent = st;
+
+        statusEl.className = "";
+        if(st === "LIBER") statusEl.classList.add("ok");
+        else if(st === "OCUPAT") statusEl.classList.add("bad");
+        else if(st === "REZERVAT") statusEl.classList.add("warn");
+        else if(st === "PAUZA") statusEl.classList.add("warn");
+        else if(st === "MENTENANTA") statusEl.classList.add("bad");
+
+        // Actualizează timer-ul local
+        currentRemainingSec = data.remainingSec ?? 0;
+        lastUpdateTime = Date.now();
+        timerEl.textContent = formatSec(currentRemainingSec);
+
+        if (data.currentUser) {
+          infoEl.innerHTML = `Info: În utilizare de <b>${data.currentUser}</b>`;
+        } else if (data.reservedBy) {
+          infoEl.innerHTML = `Info: Rezervat de <b>${data.reservedBy}</b>`;
+        } else {
+          infoEl.innerHTML = `Info: —`;
+        }
+
+      } catch(e){
+        statusEl.textContent = "Eroare la status";
+        statusEl.className = "bad";
+        infoEl.innerHTML = "Info: <span class='bad'>Fetch a eșuat (verifică serverul pornit).</span>";
+      }
+    }
+
+    // funcție globală (folosită de onclick)
+    async function startSession(){
+      const name = document.getElementById("name").value.trim();
+      if(!name){
+        infoEl.innerHTML = `Info: <span class="bad">Scrie numele!</span>`;
+        return;
+      }
+
+      try{
+        const res = await fetch("/api/session/start", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ equipment: EQUIPMENT, name: name })
+        });
+
+        const text = await res.text();
+
+        if(res.ok){
+          if(text === "STARTED"){
+            infoEl.innerHTML = `Info: <span class="ok">Sesiune pornită ✔</span>`;
+          } else if(text === "IN_COADA"){
+            infoEl.innerHTML = `Info: <span class="warn">Aparatul e ocupat. Ești pus(ă) în coadă.</span>`;
+          } else if(text === "ASTEPTA_COADA"){
+            infoEl.innerHTML = `Info: <span class="warn">Există coadă. Așteaptă rândul.</span>`;
+          } else if(text.startsWith("REZERVAT DE:")){
+            infoEl.innerHTML = `Info: <span class="bad">${text}</span>`;
+          } else if(text === "PAUZA 5 MINUTE"){
+            infoEl.innerHTML = `Info: <span class="warn">Pauză de 5 minute între sesiuni</span>`;
+          } else {
+            infoEl.innerHTML = `Info: <span class="warn">${text}</span>`;
+          }
+        } else {
+          infoEl.innerHTML = `Info: <span class="bad">${text || ("Eroare " + res.status)}</span>`;
+        }
+
+        await refreshStatus();
+
+      } catch(e){
+        infoEl.innerHTML = `Info: <span class="bad">Eroare la request /api/session/start</span>`;
+      }
+    }
+    
+    // funcție pentru stop sesiune
+    async function stopSession(){
+      const name = document.getElementById("name").value.trim();
+      if(!name){
+        infoEl.innerHTML = `Info: <span class="bad">Scrie numele pentru a opri sesiunea!</span>`;
+        return;
+      }
+
+      try{
+        const res = await fetch("/api/session/stop", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({ equipment: EQUIPMENT, name: name })
+        });
+
+        const text = await res.text();
+
+        if(res.ok){
+          infoEl.innerHTML = `Info: <span class="ok">Sesiune oprită ✔ (5 min pauză)</span>`;
+          await refreshStatus();
+        } else {
+          infoEl.innerHTML = `Info: <span class="bad">${text}</span>`;
+        }
+      } catch(e){
+        infoEl.innerHTML = `Info: <span class="bad">Eroare la stop</span>`;
+      }
+    }
+
+    // pornește refresh periodic
+    refreshStatus();
+    refreshReservations();
+    refreshAnalytics();
+    setInterval(refreshStatus, 1000);
+    setInterval(refreshReservations, 5000);
+    setInterval(refreshAnalytics, 10000); // Actualizez statisticile la fiecare 10 secunde
+
+    // funcții pentru rezervări
+    async function refreshReservations() {
+      try {
+        const url = `/api/session/reservations?equipment=${encodeURIComponent(EQUIPMENT)}`;
+        const res = await fetch(url);
+
+        if (!res.ok) {
+          reservationsListEl.innerHTML = `<div class="no-reservations">Eroare la încărcare</div>`;
+          return;
+        }
+
+        const data = await res.json();
+
+        if (data.length === 0) {
+          reservationsListEl.innerHTML = `<div class="no-reservations">Nicio rezervare pentru azi</div>`;
+          return;
+        }
+
+        let html = '';
+        data.forEach(r => {
+          const start = new Date(r.startTime);
+          const end = new Date(r.endTime);
+          const startStr = start.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+          const endStr = end.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+
+          html += `
+            <div class="reservation-item">
+              <div class="reservation-time">${startStr} - ${endStr}</div>
+              <div class="reservation-name">👤 ${r.name}</div>
+            </div>
+          `;
+        });
+
+        reservationsListEl.innerHTML = html;
+
+      } catch (e) {
+        reservationsListEl.innerHTML = `<div class="no-reservations">Eroare la încărcare</div>`;
+      }
+    }
+
+    /**
+     * REFRESH ANALYTICS - Funcție pentru actualizarea statisticilor
+     * 
+     * Am creat această funcție pentru a afișa statistici despre utilizarea aparatului:
+     * - Ore de vârf (când e cel mai aglomerat)
+     * - Timp mediu de așteptare estimat
+     * - Dacă aparatul e în uz acum
+     */
+    async function refreshAnalytics() {
+      try {
+        const url = `/api/session/analytics?equipment=${encodeURIComponent(EQUIPMENT)}`;
+        const res = await fetch(url);
+
+        if (!res.ok) {
+          analyticsEl.innerHTML = `Eroare la încărcarea statisticilor`;
+          return;
+        }
+
+        const data = await res.json();
+
+        // Am formatat orele de vârf
+        const peakHoursStr = data.peakHours.map(h => `${h}:00`).join(', ');
+        
+        // Am construit HTML-ul cu statisticile
+        let html = `
+          • Ore de vârf: <b>${peakHoursStr}</b><br>
+          • Timp mediu așteptare: <b>${data.avgWaitTimeMinutes} min</b><br>
+          • În uz acum: <b>${data.isCurrentlyInUse ? 'Da' : 'Nu'}</b>
+        `;
+
+        analyticsEl.innerHTML = html;
+
+      } catch (e) {
+        analyticsEl.innerHTML = `Eroare la încărcarea statisticilor`;
+      }
+    }
+
+    async function makeReservation() {
+      const name = document.getElementById("reserveName").value.trim();
+      const startTime = document.getElementById("reserveStart").value;
+      const endTime = document.getElementById("reserveEnd").value;
+
+      if (!name) {
+        reserveInfoEl.innerHTML = `Info: <span class="bad">Scrie numele!</span>`;
+        return;
+      }
+
+      if (!startTime || !endTime) {
+        reserveInfoEl.innerHTML = `Info: <span class="bad">Alege intervalul de timp!</span>`;
+        return;
+      }
+
+      const start = new Date(startTime);
+      const end = new Date(endTime);
+
+      if (end <= start) {
+        reserveInfoEl.innerHTML = `Info: <span class="bad">Ora sfârșit trebuie să fie după ora început!</span>`;
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/session/reserve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            equipment: EQUIPMENT,
+            name: name,
+            startTime: startTime, // trimite direct valoarea din input (format local)
+            endTime: endTime
+          })
+        });
+
+        let errorMessage = '';
+        
+        // încearcă să citească răspunsul ca text
+        const contentType = res.headers.get("content-type");
+        if (contentType && contentType.includes("application/json")) {
+          // dacă e JSON (probabil eroare de la Spring)
+          const json = await res.json();
+          errorMessage = json.message || json.error || JSON.stringify(json);
+        } else {
+          // dacă e text simplu
+          errorMessage = await res.text();
+        }
+
+        if (res.ok && errorMessage === "REZERVAT") {
+          reserveInfoEl.innerHTML = `Info: <span class="ok">Rezervare confirmată ✔</span>`;
+          document.getElementById("reserveName").value = '';
+          document.getElementById("reserveStart").value = '';
+          document.getElementById("reserveEnd").value = '';
+          await refreshReservations();
+        } else {
+          reserveInfoEl.innerHTML = `Info: <span class="bad">${errorMessage}</span>`;
+        }
+
+      } catch (e) {
+        reserveInfoEl.innerHTML = `Info: <span class="bad">Eroare la rezervare: ${e.message}</span>`;
+      }
+    }
+</script>
+
+</body>
+</html>
